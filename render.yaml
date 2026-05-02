@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: govassistops-api
+    runtime: node
+    region: singapore       # closest to India; change to oregon/frankfurt as needed
+    plan: free
+
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
+    startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
+
+    healthCheckPath: /api/healthz
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Set these in the Render dashboard — never commit real values here
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: AI_INTEGRATIONS_OPENAI_API_KEY
+        sync: false
+      - key: AI_INTEGRATIONS_OPENAI_BASE_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

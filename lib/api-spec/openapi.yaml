@@ -1,0 +1,509 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: GovAssistOps - AI-powered government citizen complaint triage system
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: tickets
+    description: Citizen complaint ticket operations
+  - name: triage
+    description: AI triage for citizen queries
+  - name: dashboard
+    description: Operator dashboard operations
+  - name: departments
+    description: Government department operations
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /triage:
+    post:
+      operationId: triageCitizenQuery
+      tags: [triage]
+      summary: Submit citizen query for AI triage
+      description: Process a Hinglish voice or text complaint, classify intent and department, create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriageRequestBody"
+      responses:
+        "200":
+          description: Triage result with AI reply and ticket info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageResponse"
+
+  /tickets:
+    get:
+      operationId: listTickets
+      tags: [tickets]
+      summary: List all tickets with optional filters
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, in_progress, escalated, resolved, closed]
+        - name: departmentCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: urgency
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+    post:
+      operationId: createTicket
+      tags: [tickets]
+      summary: Manually create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTicketBody"
+      responses:
+        "201":
+          description: Ticket created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+
+  /tickets/{id}:
+    get:
+      operationId: getTicket
+      tags: [tickets]
+      summary: Get a single ticket by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ticket details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "404":
+          description: Ticket not found
+    patch:
+      operationId: updateTicket
+      tags: [tickets]
+      summary: Update ticket status or add operator notes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTicketBody"
+      responses:
+        "200":
+          description: Updated ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+
+  /tickets/{id}/tags:
+    post:
+      operationId: addTicketTag
+      tags: [tickets]
+      summary: Add a tag to a ticket
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddTagBody"
+      responses:
+        "200":
+          description: Updated ticket with new tag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+
+  /departments:
+    get:
+      operationId: listDepartments
+      tags: [departments]
+      summary: List all government departments
+      responses:
+        "200":
+          description: List of departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get operator dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard summary with counts and recent activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/department-breakdown:
+    get:
+      operationId: getDepartmentBreakdown
+      tags: [dashboard]
+      summary: Get ticket counts broken down by department
+      responses:
+        "200":
+          description: Department breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentBreakdown"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent ticket activity feed
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Recent ticket activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Department:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Short code e.g. CEA, NREGA, PDS, UIDAI
+        name:
+          type: string
+          description: Full name e.g. Central Electricity Authority
+        category:
+          type: string
+          description: Broad category e.g. Utilities, Agriculture, Identity
+        keywords:
+          type: array
+          items:
+            type: string
+          description: Hinglish keywords that map to this department
+      required:
+        - code
+        - name
+        - category
+        - keywords
+
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: integer
+        citizenQuery:
+          type: string
+          description: Original query in Hinglish
+        aiSummary:
+          type: string
+          description: AI-generated English summary of the complaint
+        intent:
+          type: string
+          enum: [status_check, eligibility_check, grievance, complaint, information_request, unclear]
+        departmentCode:
+          type: string
+          description: Assigned department code (CEA, NREGA, PDS, etc.)
+        departmentName:
+          type: string
+          description: Full department name
+        status:
+          type: string
+          enum: [open, in_progress, escalated, resolved, closed]
+        urgencyScore:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: 1 = low, 5 = critical
+        tags:
+          type: array
+          items:
+            type: string
+          description: Labels like escalated, resolved, repeat-query, high-urgency
+        citizenId:
+          type: integer
+          nullable: true
+          description: Linked citizen ID if complaint was filed via citizen login
+        operatorNotes:
+          type: string
+          nullable: true
+        inputMethod:
+          type: string
+          enum: [voice, text]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - citizenQuery
+        - aiSummary
+        - intent
+        - departmentCode
+        - departmentName
+        - status
+        - urgencyScore
+        - tags
+        - inputMethod
+        - createdAt
+        - updatedAt
+
+    CreateTicketBody:
+      type: object
+      properties:
+        citizenQuery:
+          type: string
+        aiSummary:
+          type: string
+        intent:
+          type: string
+          enum: [status_check, eligibility_check, grievance, complaint, information_request, unclear]
+        departmentCode:
+          type: string
+        urgencyScore:
+          type: integer
+          minimum: 1
+          maximum: 5
+        tags:
+          type: array
+          items:
+            type: string
+        inputMethod:
+          type: string
+          enum: [voice, text]
+      required:
+        - citizenQuery
+        - aiSummary
+        - intent
+        - departmentCode
+        - urgencyScore
+        - inputMethod
+
+    UpdateTicketBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [open, in_progress, escalated, resolved, closed]
+        operatorNotes:
+          type: string
+        urgencyScore:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required: []
+
+    AddTagBody:
+      type: object
+      properties:
+        tag:
+          type: string
+      required:
+        - tag
+
+    TriageRequestBody:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Citizen's Hinglish voice/text complaint
+        inputMethod:
+          type: string
+          enum: [voice, text]
+          default: text
+      required:
+        - message
+
+    TriageResponse:
+      type: object
+      properties:
+        reply:
+          type: string
+          description: Empathetic Hinglish reply for the citizen
+        intent:
+          type: string
+          enum: [status_check, eligibility_check, grievance, complaint, information_request, unclear]
+        departmentCode:
+          type: string
+          description: Mapped government department code
+        departmentName:
+          type: string
+          description: Full department name
+        urgencyScore:
+          type: integer
+          minimum: 1
+          maximum: 5
+        aiSummary:
+          type: string
+          description: Concise English summary for the operator
+        ticketId:
+          type: integer
+          nullable: true
+          description: Created ticket ID
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - reply
+        - intent
+        - departmentCode
+        - departmentName
+        - urgencyScore
+        - aiSummary
+        - tags
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalTickets:
+          type: integer
+        openTickets:
+          type: integer
+        inProgressTickets:
+          type: integer
+        escalatedTickets:
+          type: integer
+        resolvedTickets:
+          type: integer
+        closedTickets:
+          type: integer
+        avgUrgencyScore:
+          type: number
+        criticalTickets:
+          type: integer
+          description: Tickets with urgency score 5
+        todayTickets:
+          type: integer
+        recentTickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+      required:
+        - totalTickets
+        - openTickets
+        - inProgressTickets
+        - escalatedTickets
+        - resolvedTickets
+        - closedTickets
+        - avgUrgencyScore
+        - criticalTickets
+        - todayTickets
+        - recentTickets
+
+    DepartmentBreakdown:
+      type: object
+      properties:
+        departmentCode:
+          type: string
+        departmentName:
+          type: string
+        category:
+          type: string
+        totalTickets:
+          type: integer
+        openTickets:
+          type: integer
+        resolvedTickets:
+          type: integer
+        avgUrgencyScore:
+          type: number
+      required:
+        - departmentCode
+        - departmentName
+        - category
+        - totalTickets
+        - openTickets
+        - resolvedTickets
+        - avgUrgencyScore
